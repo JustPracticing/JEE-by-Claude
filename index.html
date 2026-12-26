@@ -1,0 +1,360 @@
+
+<!DOCTYPE html>
+<!--
+DEPLOY: 1) Upload this file as index.html to your GitHub repo.
+2) Settings > Pages > Deploy from a branch > main, / (root).
+3) Open https://<username>.github.io/<repo>/ and hard-refresh (Cmd+Shift+R).
+4) Dock: Safari > File > Add to Dock, or Chrome menu > Cast, save and share > Install page as app.
+-->
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>JEE Mock CBT</title>
+<meta name="theme-color" content="#ffffff">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="JEE Mock CBT">
+<link rel="manifest" id="manifest">
+<link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+<script src="https://cdn.tailwindcss.com/3.4.17"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.min.js"></script>
+<style type="text/tailwindcss">
+body{font-family:Inter,-apple-system,sans-serif}
+.btn{@apply px-4 py-2 rounded-lg text-xs font-semibold border border-zinc-200 bg-white hover:bg-zinc-100 transition}
+.dark-btn{@apply px-4 py-2 rounded-lg text-xs font-semibold border border-zinc-900 bg-zinc-900 text-white hover:bg-zinc-700 transition}
+.card{@apply bg-white border border-zinc-200 rounded-2xl p-5}
+.field{@apply w-full border border-zinc-200 rounded-xl p-2.5 text-sm my-2 outline-none focus:border-zinc-900}
+.tab{@apply btn rounded-full py-1}
+.tab.on{@apply bg-zinc-900 text-white}
+.modal{@apply fixed inset-0 z-40 bg-zinc-900/30 backdrop-blur-sm flex items-center justify-center p-4}
+.pal{@apply h-8 min-w-[2rem] px-1 flex items-center justify-center text-[11px] font-semibold border}
+.s0{@apply bg-gray-200 border-gray-400 rounded}
+.s1{@apply bg-red-500 border-red-600 text-white rounded-b-xl rounded-t}
+.s2{@apply bg-green-500 border-green-600 text-white rounded-t-xl rounded-b}
+.s3,.s4{@apply bg-violet-600 border-violet-700 text-white rounded-full}
+.s4{@apply relative}
+.s4::after{content:'';@apply absolute bottom-0 right-0 w-2.5 h-2.5 rounded-full bg-green-500 border border-white}
+.hidden{display:none!important}
+.up{animation:up .6s cubic-bezier(.16,1,.3,1) both}
+@keyframes up{from{opacity:0;transform:translateY(14px)}}
+@media (prefers-reduced-motion:reduce){.up{animation:none}}
+</style>
+</head>
+<body class="bg-white text-zinc-900 min-h-screen">
+
+<section id="welcome" class="view min-h-screen flex flex-col">
+  <canvas id="dots" class="fixed inset-0 pointer-events-none"></canvas>
+  <header class="relative flex justify-between p-6"><b>JEE Mock CBT</b><button class="btn keyBtn" onclick="openSettings()">API Key</button></header>
+  <main class="relative flex-1 flex flex-col items-center justify-center text-center p-6 up">
+    <h1 class="text-4xl sm:text-6xl font-bold tracking-tight mb-5">All the best for your next breakthrough.</h1>
+    <p class="text-zinc-500 max-w-md mb-8">Upload a JEE question paper and practise in a calm, distraction-free CBT environment.</p>
+    <button class="dark-btn !rounded-full !px-8 !py-3.5 !text-sm" onclick="show('upload')">Start mock test</button>
+  </main>
+</section>
+
+<section id="upload" class="view hidden min-h-screen bg-zinc-50 p-4">
+  <header class="flex justify-between max-w-lg mx-auto mb-4"><button class="btn" onclick="show('welcome')">Back</button><button class="btn keyBtn" onclick="openSettings()">API Key</button></header>
+  <main class="card max-w-lg mx-auto up">
+    <h2 class="text-xl font-semibold mb-1">Upload your question paper</h2>
+    <p class="text-sm text-zinc-500 mb-4">Text-based PDF, up to 75 MCQs. Needs an API key.</p>
+    <label class="block border border-dashed border-zinc-300 hover:border-zinc-900 rounded-2xl p-8 text-center cursor-pointer text-sm font-medium">Choose PDF
+      <input id="pdfInput" type="file" accept="application/pdf" class="hidden" onchange="handlePdfSelected(event)"></label>
+    <div id="progress" class="hidden my-3 text-xs"><p id="progressText" class="mb-2"></p><div class="h-1 bg-zinc-200 rounded"><div id="bar" class="h-1 bg-zinc-900 rounded transition-all"></div></div></div>
+    <button class="dark-btn w-full mt-4 !py-3" onclick="startDemo()">Launch demo mock (9 questions)</button>
+    <details class="mt-4 text-sm"><summary class="cursor-pointer font-medium">No-API quick import</summary>
+      <textarea id="json" rows="5" class="field" placeholder='[{"subject":"Physics","text":"...","options":["..","..","..",".."],"correctAnswer":"A","explanation":"..."}]'></textarea>
+      <button class="btn w-full" onclick="quickImport()">Start from pasted JSON</button></details>
+  </main>
+</section>
+
+<section id="exam" class="view hidden h-screen flex flex-col">
+  <header class="flex items-center justify-between gap-2 border-b px-4 py-3">
+    <div class="min-w-0"><h1 id="title" class="text-sm font-semibold truncate"></h1><p id="badge" class="text-[11px] text-zinc-400 truncate"></p></div>
+    <div class="flex items-center gap-3"><b id="timer" class="tabular-nums text-sm"></b><button class="dark-btn" onclick="openSubmit()">Submit Exam</button></div>
+  </header>
+  <nav id="tabs" class="flex gap-2 px-4 py-2 border-b bg-zinc-50 overflow-x-auto"></nav>
+  <div class="flex-1 flex flex-col lg:flex-row min-h-0">
+    <div class="flex-1 flex flex-col min-h-0">
+      <div class="flex justify-between px-6 py-3 border-b text-sm"><b id="qNum"></b><span id="qSub" class="text-zinc-500"></span></div>
+      <div class="flex-1 overflow-y-auto p-6"><p id="qText" class="whitespace-pre-wrap leading-relaxed mb-6 max-w-2xl"></p><div id="options" class="space-y-2 max-w-2xl"></div></div>
+      <div class="flex flex-wrap gap-2 px-4 py-3 border-t bg-zinc-50">
+        <button class="btn !bg-emerald-600 !text-white" onclick="act('save')">Save &amp; Next</button>
+        <button class="btn !bg-amber-500 !text-white" onclick="act('mark')">Save &amp; Mark for Review</button>
+        <button class="btn" onclick="act('clear')">Clear Response</button>
+        <button class="btn !bg-blue-600 !text-white" onclick="act('mark')">Mark for Review &amp; Next</button>
+        <button class="btn ml-auto" aria-label="Previous" onclick="go(cur-1)">←</button><button class="btn" aria-label="Next" onclick="go(cur+1)">→</button>
+      </div>
+    </div>
+    <aside class="lg:w-80 border-l bg-zinc-50 flex flex-col max-h-64 lg:max-h-none overflow-y-auto">
+      <div id="legend" class="grid grid-cols-2 gap-2 p-4 text-[11px] border-b"></div>
+      <div id="palette" class="grid grid-cols-7 lg:grid-cols-5 gap-2 p-4"></div>
+    </aside>
+  </div>
+</section>
+
+<section id="results" class="view hidden min-h-screen bg-zinc-50 p-4">
+  <main class="max-w-3xl mx-auto space-y-4">
+    <header class="flex justify-between items-center"><h1 class="text-lg font-semibold">Evaluation &amp; Review</h1><button class="dark-btn" onclick="show('welcome')">Home</button></header>
+    <div id="stats" class="grid grid-cols-2 sm:grid-cols-4 gap-3"></div>
+    <p id="note" class="text-xs text-zinc-500"></p>
+    <div id="filters" class="flex flex-wrap gap-2"></div>
+    <div id="review" class="space-y-3"></div>
+  </main>
+</section>
+
+<div id="settings" class="modal hidden"><div class="card w-full max-w-md up">
+  <h2 class="font-semibold mb-1">AI provider and API key</h2>
+  <p class="text-xs text-zinc-500">The key is saved in this browser and sent only to the provider you pick. Don't use it on a shared computer.</p>
+  <select id="provider" class="field" onchange="$('key').value=load('jee_key_'+this.value)">
+    <option value="gemini">Gemini / Gemma (Google AI Studio)</option><option value="groq">Groq</option><option value="openrouter">OpenRouter</option><option value="claude">Claude (Anthropic)</option></select>
+  <input id="key" type="password" class="field" placeholder="Paste API key">
+  <div class="flex justify-end gap-2"><button class="btn" onclick="clearKey()">Clear</button><button class="btn" onclick="hide('settings')">Cancel</button><button class="dark-btn" onclick="saveKey()">Save key</button></div>
+</div></div>
+<div id="submit" class="modal hidden"><div class="card w-full max-w-md up">
+  <h2 class="font-semibold mb-3">Submit mock test?</h2><div id="summary" class="grid grid-cols-3 gap-2 text-center mb-4"></div>
+  <div class="flex justify-end gap-2"><button class="btn" onclick="hide('submit')">Resume</button><button class="dark-btn" onclick="finish()">Submit Exam</button></div>
+</div></div>
+<div id="toast" role="status" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 bg-zinc-900 text-white text-xs rounded-xl px-4 py-3 w-[90%] max-w-md break-words"></div>
+
+<script>
+const $ = id => document.getElementById(id);
+const SUBJECTS = ['Physics','Chemistry','Mathematics'], L = ['A','B','C','D'];
+const load = k => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
+const store = (k,v) => { try { v ? localStorage.setItem(k,v) : localStorage.removeItem(k); } catch { toast('This browser blocked local storage.'); } };
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => '&#' + c.charCodeAt(0) + ';');
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+let provider = load('jee_ai_provider') || 'gemini';
+let Q=[], ans=[], status=[], cur=0, pick=null, endAt=0, tick=null, session=0, done=false, filter='All', solving='';
+
+if (window.pdfjsLib) pdfjsLib.GlobalWorkerOptions.workerSrc = 'https://cdnjs.cloudflare.com/ajax/libs/pdf.js/3.11.174/pdf.worker.min.js';
+$('manifest').href = 'data:application/manifest+json,' + encodeURIComponent(JSON.stringify({name:'JEE Mock CBT', start_url:location.href.split('#')[0], display:'standalone', theme_color:'#ffffff', background_color:'#ffffff'}));
+
+let toastTimer;
+function toast(m){ $('toast').textContent=m; $('toast').classList.remove('hidden'); clearTimeout(toastTimer); toastTimer=setTimeout(()=>hide('toast'),6000); }
+const hide = id => $(id).classList.add('hidden');
+function show(id){ document.querySelectorAll('.view').forEach(v=>v.classList.toggle('hidden', v.id!==id)); window.scrollTo(0,0); }
+
+/* ---------- settings ---------- */
+const apiKey = () => load('jee_key_'+provider) || (provider==='gemini' ? load('jee_gemini_api_key') : '');
+function badgeKeys(){ document.querySelectorAll('.keyBtn').forEach(b=>b.textContent = apiKey() ? provider[0].toUpperCase()+provider.slice(1)+' active' : 'API Key'); }
+function openSettings(){ $('provider').value=provider; $('key').value=apiKey(); $('settings').classList.remove('hidden'); }
+function saveKey(){ const k=$('key').value.trim(); if(!k) return toast('Paste an API key first.'); provider=$('provider').value; store('jee_ai_provider',provider); store('jee_key_'+provider,k); badgeKeys(); hide('settings'); toast('Key saved.'); }
+function clearKey(){ const p=$('provider').value; store('jee_key_'+p,''); if(p==='gemini') store('jee_gemini_api_key',''); $('key').value=''; badgeKeys(); toast('Key cleared.'); }
+
+/* ---------- AI layer ---------- */
+async function post(url, headers, body){
+  let res;
+  try { res = await fetch(url, {method: body?'POST':'GET', headers, body: body && JSON.stringify(body)}); }
+  catch { const e=new Error(provider==='claude' ? 'Claude request blocked. Your browser or network may be blocking it (CORS).' : 'Network error. Check your connection.'); e.status=0; throw e; }
+  const data = await res.json().catch(()=>({}));
+  if(!res.ok){ const e=new Error(`${provider} error ${res.status}: ${data.error?.message || res.statusText}`); e.status=res.status; throw e; }
+  return data;
+}
+async function retry(fn){
+  for(let i=0;;i++){
+    try { return await fn(); }
+    catch(e){ if(i>=3 || ![0,429,500,502,503,504].includes(e.status)) throw e; await sleep(3000*2**i); }
+  }
+}
+async function callGeminiWithFallback(key, prompt){
+  const base='https://generativelanguage.googleapis.com/v1beta/', headers={'Content-Type':'application/json','x-goog-api-key':key};
+  const models=['gemma-4-31b-it','gemma-4-26b-a4b-it','gemini-3.8-flash','gemini-3.5-flash-lite'];
+  let last, listed=false;
+  for(let i=0;i<models.length;i++){
+    try {
+      const d = await retry(()=>post(`${base}models/${models[i]}:generateContent`, headers, {contents:[{parts:[{text:prompt}]}]}));
+      const text=(d.candidates?.[0]?.content?.parts||[]).filter(p=>!p.thought).map(p=>p.text||'').join('');
+      if(text) return text;
+      last=new Error('Empty reply from '+models[i]);
+    } catch(e){
+      if([400,401,403].includes(e.status)) throw e;
+      last=e;
+      if(e.status===404 && !listed){
+        listed=true;
+        const d=await post(base+'models?pageSize=200', headers).catch(()=>({}));
+        const names=(d.models||[]).filter(m=>m.supportedGenerationMethods?.includes('generateContent') && !/tts|audio|image|live|embed/i.test(m.name)).map(m=>m.name.replace('models/',''));
+        models.push(...names.filter(n=>/flash|gemma/.test(n) && !models.includes(n)).slice(0,4));
+        last=new Error(e.message+' Available models: '+(names.join(', ')||'none found'));
+      }
+    }
+  }
+  throw last;
+}
+async function callAI(prompt){
+  const key=apiKey(), json={'Content-Type':'application/json'};
+  if(provider==='gemini') return callGeminiWithFallback(key, prompt);
+  if(provider==='claude'){
+    const d=await retry(()=>post('https://api.anthropic.com/v1/messages', {...json,'x-api-key':key,'anthropic-version':'2023-06-01','anthropic-dangerous-direct-browser-access':'true'}, {model:'claude-sonnet-5-6', max_tokens:16000, messages:[{role:'user',content:prompt}]}));
+    return d.content.filter(c=>c.type==='text').map(c=>c.text).join('');
+  }
+  const groq=provider==='groq';
+  const d=await retry(()=>post(groq?'https://api.groq.com/openai/v1/chat/completions':'https://openrouter.ai/api/v1/chat/completions', {...json, Authorization:'Bearer '+key}, {model: groq?'openai/gpt-oss-120b':'openrouter/free', messages:[{role:'user',content:prompt}]}));
+  return d.choices?.[0]?.message?.content || '';
+}
+async function askJSON(prompt){
+  const t=(await callAI(prompt)).replace(/<think>[\s\S]*?<\/think>/g,'').replace(/```(json)?/gi,'');
+  const a=t.indexOf('['), b=t.lastIndexOf(']');
+  if(a<0||b<a) throw new Error('The AI did not return a question list. Try again.');
+  return JSON.parse(t.slice(a,b+1));
+}
+
+/* ---------- loading papers ---------- */
+function clean(list){
+  return list.filter(q=>q && q.text && Array.isArray(q.options) && q.options.length===4).slice(0,75).map(q=>({
+    subject: SUBJECTS.includes(q.subject)?q.subject:'Physics', text:String(q.text), options:q.options.map(String),
+    correctAnswer: L.includes(q.correctAnswer)?q.correctAnswer:null, explanation:String(q.explanation||'') }))
+    .sort((a,b)=>SUBJECTS.indexOf(a.subject)-SUBJECTS.indexOf(b.subject));
+}
+function progress(text,pct){ $('progress').classList.remove('hidden'); $('progressText').textContent=text; $('bar').style.width=pct+'%'; }
+let busy=false;
+async function handlePdfSelected(event){
+  const input=event.target, file=input.files[0];
+  if(!file || busy) return;
+  input.value='';
+  if(!apiKey()){ openSettings(); return toast('Add an API key, then choose the PDF again.'); }
+  if(!window.pdfjsLib) return toast('PDF reader did not load. Refresh the page.');
+  busy=true;
+  const mine=++session;
+  try {
+    progress('Reading PDF...',5);
+    const pdf=await pdfjsLib.getDocument({data:await file.arrayBuffer(), isEvalSupported:false}).promise;
+    const chunks=[''], size=provider==='groq'?9000:18000;
+    for(let p=1;p<=pdf.numPages;p++){
+      const content=await (await pdf.getPage(p)).getTextContent();
+      const text=content.items.map(i=>i.str+(i.hasEOL?'\n':' ')).join('');
+      if(chunks.at(-1) && chunks.at(-1).length+text.length>size) chunks.push('');
+      chunks[chunks.length-1]+=text+'\n';
+      progress(`Reading page ${p} of ${pdf.numPages}`, 5+35*p/pdf.numPages);
+    }
+    if(chunks.join('').trim().length<100) throw new Error('No readable text. This looks like a scanned PDF.');
+    let found=[];
+    for(let i=0;i<chunks.length && found.length<75;i++){
+      progress(`Finding questions (part ${i+1} of ${chunks.length})...`, 40+55*i/chunks.length);
+      found.push(...await askJSON(`Extract every four-option multiple-choice question from this JEE paper text. Skip numerical-answer questions. Return ONLY a JSON array of {"subject":"Physics"|"Chemistry"|"Mathematics","text":string,"options":[4 strings without A-D labels]}. Write maths in plain Unicode, no LaTeX. If there are none, return [].\n\n${chunks[i]}`));
+      if(mine!==session) return;
+    }
+    const list=clean(found);
+    if(!list.length) throw new Error('No multiple-choice questions found in this PDF.');
+    if(mine===session) begin(list, file.name);
+  } catch(e){ toast(e.message); }
+  finally { busy=false; hide('progress'); }
+}
+function quickImport(){
+  try { const list=clean(JSON.parse($('json').value)); if(!list.length) throw 0; begin(list,`Custom mock (${list.length} questions)`); }
+  catch { toast('Invalid JSON. Each question needs "text" and exactly 4 "options".'); }
+}
+function startDemo(){
+  const d=[
+   [0,'A body starts from rest with acceleration 2 m/s². Distance covered in 5 s?',['10 m','25 m','50 m','5 m'],'B','s = ½at² = ½×2×25 = 25 m.'],
+   [0,'Planck’s constant has the same dimensions as:',['Angular momentum','Linear momentum','Torque','Work'],'A','Both are ML²T⁻¹.'],
+   [0,'6 Ω and 3 Ω in parallel give:',['9 Ω','2 Ω','4.5 Ω','1.5 Ω'],'B','1/R = 1/6 + 1/3 = 1/2, so R = 2 Ω.'],
+   [1,'Which orbital has the highest energy?',['3d','4s','4p','3p'],'C','4p and 3d both have n+l = 5; higher n is higher.'],
+   [1,'pH of 0.001 M HCl at 25°C is:',['1','2','3','4'],'C','pH = −log(10⁻³) = 3.'],
+   [1,'Laughing gas is:',['NO','N₂O','NO₂','N₂O₅'],'B','Nitrous oxide, N₂O.'],
+   [2,'If x² − 5x + k = 0 has equal roots, k =',['25/4','5/2','25','4/25'],'A','25 − 4k = 0.'],
+   [2,'∫₀^(π/2) sin²x dx =',['π/2','π/4','1','0'],'B','The average of sin²x is ½, so the value is π/4.'],
+   [2,'A is 3×3 with |A| = 4. Then |2A| =',['8','16','32','64'],'C','|2A| = 2³×4 = 32.']];
+  session++;
+  begin(clean(d.map(([s,text,options,correctAnswer,explanation])=>({subject:SUBJECTS[s],text,options,correctAnswer,explanation}))),'Demo mock');
+}
+
+/* ---------- background solver ---------- */
+function setBadge(t){ solving=t; $('badge').textContent=t; if(done) renderResults(); }
+async function solve(mine){
+  const todo=Q.map((q,i)=>i).filter(i=>!Q[i].correctAnswer);
+  if(!todo.length) return setBadge('Answer key ready');
+  if(!apiKey()) return setBadge('No API key: some questions will not be graded');
+  let error='';
+  for(let n=0;n<todo.length;n+=5){
+    if(mine!==session) return;
+    setBadge(`AI solver: ${n}/${todo.length}`);
+    const batch=todo.slice(n,n+5).map(i=>({index:i, question:Q[i].text, options:Object.fromEntries(Q[i].options.map((o,k)=>[L[k],o]))}));
+    try {
+      const out=await askJSON(`Solve these JEE questions carefully. Return ONLY a JSON array of {"index":number,"correctAnswer":"A"|"B"|"C"|"D"|null,"explanation":"concise step-by-step solution"}. Use null if a question is garbled or depends on a missing figure. Plain Unicode maths, no LaTeX.\n${JSON.stringify(batch)}`);
+      if(mine!==session) return;
+      out.forEach(s=>{ if(batch.some(b=>b.index===s.index) && L.includes(s.correctAnswer)) Object.assign(Q[s.index],{correctAnswer:s.correctAnswer, explanation:String(s.explanation||'')}); });
+    } catch(e){ error=e.message; if([400,401,403].includes(e.status)) break; }
+    await sleep(2500);
+  }
+  if(mine!==session) return;
+  const got=todo.filter(i=>Q[i].correctAnswer).length;
+  setBadge(`Answer key: ${got}/${todo.length} solved`+(error?` (${error})`:''));
+}
+
+/* ---------- exam ---------- */
+function begin(list,title){
+  Q=list; ans=[]; status=Q.map(()=>0); done=false; filter='All';
+  $('title').textContent=title; endAt=Date.now()+3*3600e3;
+  show('exam'); go(0); clearInterval(tick); timer(); tick=setInterval(timer,1000);
+  solve(++session);
+}
+function timer(){
+  const s=Math.max(0,Math.round((endAt-Date.now())/1000));
+  $('timer').textContent=[s/3600,s%3600/60,s%60].map(x=>String(Math.floor(x)).padStart(2,'0')).join(':');
+  if(!s){ finish(); toast('Time is up. Your exam was submitted.'); }
+}
+function go(i){
+  if(i<0||i>=Q.length) return;
+  cur=i; pick=ans[i]||null; if(!status[i]) status[i]=1;
+  render();
+}
+function render(){
+  const q=Q[cur];
+  $('qNum').textContent=`Question ${cur+1} of ${Q.length}`; $('qSub').textContent=q.subject; $('qText').textContent=q.text;
+  $('tabs').innerHTML=SUBJECTS.map(s=>`<button class="tab ${s===q.subject?'on':''}" onclick="go(Q.findIndex(q=>q.subject==='${s}'))">${s}</button>`).join('');
+  $('options').innerHTML=q.options.map((o,k)=>`<button class="w-full text-left flex gap-3 p-4 rounded-xl border text-sm ${pick===L[k]?'border-zinc-900 bg-zinc-100 font-medium':'border-zinc-200'}" onclick="pick='${L[k]}';render()"><b>${L[k]}</b><span>${esc(o)}</span></button>`).join('');
+  const count=n=>status.filter(s=>s===n).length;
+  $('legend').innerHTML=['Not Visited','Not Answered','Answered','Marked for Review','Answered & Marked'].map((t,n)=>`<div class="flex items-center gap-2"><span class="pal s${n}">${count(n)}</span>${t}</div>`).join('');
+  $('palette').innerHTML=status.map((s,i)=>`<button class="pal s${s} ${i===cur?'ring-2 ring-zinc-900 ring-offset-1':''}" onclick="go(${i})">${i+1}</button>`).join('');
+}
+function act(type){
+  if(type==='clear'){ pick=null; delete ans[cur]; status[cur]=1; return render(); }
+  if(pick) ans[cur]=pick;
+  status[cur]= type==='mark' ? (pick?4:3) : (pick?2:1);
+  cur<Q.length-1 ? go(cur+1) : render();
+}
+const box=(label,value)=>`<div class="card !p-3"><div class="text-xl font-bold">${value}</div><div class="text-xs text-zinc-400">${label}</div></div>`;
+function openSubmit(){
+  const n=ans.filter(Boolean).length;
+  $('summary').innerHTML=box('Answered',n)+box('Unanswered',Q.length-n)+box('Marked',status.filter(s=>s>2).length);
+  $('submit').classList.remove('hidden');
+}
+
+/* ---------- results ---------- */
+function finish(){ clearInterval(tick); hide('submit'); done=true; show('results'); renderResults(); }
+const result=i=>!ans[i]?'Unattempted':!Q[i].correctAnswer?'Ungraded':ans[i]===Q[i].correctAnswer?'Correct':'Wrong';
+function renderResults(){
+  const all=Q.map((q,i)=>result(i)), c=all.filter(r=>r==='Correct').length, w=all.filter(r=>r==='Wrong').length, u=all.filter(r=>r==='Ungraded').length;
+  $('stats').innerHTML=box('Total score',`${c*4-w}/${Q.length*4}`)+box('Correct',c)+box('Wrong',w)+box('Accuracy',(c+w?Math.round(100*c/(c+w)):0)+'%');
+  $('note').textContent=solving+(u?`. ${u} attempted question(s) not graded yet.`:'')+' AI answer keys can be wrong, so check doubtful ones.';
+  $('filters').innerHTML=['All','Wrong','Correct','Unattempted'].map(f=>`<button class="tab ${f===filter?'on':''}" onclick="filter='${f}';renderResults()">${f}</button>`).join('');
+  $('review').innerHTML=Q.map((q,i)=>filter!=='All'&&filter!==all[i]?'':`<div class="card text-sm"><div class="flex justify-between mb-2"><b>Q${i+1} · ${q.subject}</b><span class="${all[i]==='Wrong'?'text-red-600':all[i]==='Correct'?'text-emerald-600':'text-zinc-400'}">${all[i]}</span></div>
+    <p class="whitespace-pre-wrap mb-2">${esc(q.text)}</p><ol class="mb-3 text-zinc-600">${q.options.map((o,k)=>`<li>${L[k]}. ${esc(o)}</li>`).join('')}</ol>
+    <p>Your answer: <b>${ans[i]||'None'}</b> · AI key: <b>${q.correctAnswer||'Not available'}</b></p>
+    <p class="whitespace-pre-wrap mt-2 text-zinc-600">${esc(q.explanation||'No solution yet.')}</p></div>`).join('') || '<p class="card text-sm text-zinc-400">No questions match this filter.</p>';
+}
+
+/* ---------- dot grid ---------- */
+(()=>{
+  const c=$('dots'), x=c.getContext('2d'); let dots=[], mx=-999, my=-999;
+  const size=()=>{ c.width=innerWidth; c.height=innerHeight; dots=[]; for(let a=14;a<innerWidth;a+=28) for(let b=14;b<innerHeight;b+=28) dots.push({ox:a,oy:b,x:a,y:b,vx:0,vy:0}); };
+  const move=e=>{ const p=e.touches?e.touches[0]:e; mx=p.clientX; my=p.clientY; };
+  const leave=()=>{ mx=my=-999; };
+  addEventListener('resize',size); addEventListener('mousemove',move); addEventListener('touchstart',move,{passive:true}); addEventListener('touchmove',move,{passive:true}); addEventListener('touchend',leave); document.addEventListener('mouseleave',leave);
+  (function draw(){
+    requestAnimationFrame(draw);
+    if($('welcome').classList.contains('hidden')) return;
+    x.clearRect(0,0,c.width,c.height); x.fillStyle='#d4d4d8';
+    for(const d of dots){
+      const dx=d.x-mx, dy=d.y-my, r=Math.hypot(dx,dy);
+      if(r<110&&r>0){ const f=(110-r)/110*3.5/r; d.vx+=dx*f; d.vy+=dy*f; }
+      d.vx=(d.vx+(d.ox-d.x)*.08)*.78; d.vy=(d.vy+(d.oy-d.y)*.08)*.78; d.x+=d.vx; d.y+=d.vy;
+      x.beginPath(); x.arc(d.x,d.y,1.4,0,7); x.fill();
+    }
+  })();
+  size();
+})();
+badgeKeys();
+</script>
+</body>
+</html>
